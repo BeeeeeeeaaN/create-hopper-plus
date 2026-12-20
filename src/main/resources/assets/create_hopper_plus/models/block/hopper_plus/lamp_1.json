@@ -1,0 +1,104 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "lamp_on": "create_hopper_plus:block/hopper_plus/lamp_on"
+  },
+  "elements": [
+    {
+      "from": [
+        9.6,
+        11.0,
+        0.91
+      ],
+      "to": [
+        11.35,
+        12.5,
+        0.91
+      ],
+      "shade": false,
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#lamp_on"
+        }
+      }
+    },
+    {
+      "from": [
+        4.65,
+        11.0,
+        15.09
+      ],
+      "to": [
+        6.4,
+        12.5,
+        15.09
+      ],
+      "shade": false,
+      "faces": {
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#lamp_on"
+        }
+      }
+    },
+    {
+      "from": [
+        15.09,
+        11.0,
+        9.6
+      ],
+      "to": [
+        15.09,
+        12.5,
+        11.35
+      ],
+      "shade": false,
+      "faces": {
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#lamp_on"
+        }
+      }
+    },
+    {
+      "from": [
+        0.91,
+        11.0,
+        4.65
+      ],
+      "to": [
+        0.91,
+        12.5,
+        6.4
+      ],
+      "shade": false,
+      "faces": {
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#lamp_on"
+        }
+      }
+    }
+  ]
+}

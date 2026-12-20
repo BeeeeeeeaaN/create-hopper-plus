@@ -1,0 +1,9 @@
+Create: Hopper Plus
+Minecraft 1.21.1 • NeoForge 21.1.266 • Create 6.0.10 • Version 0.1.0 • MIT
+
+1. Brass-and-andesite hopper — The open intake and compact spout show the direction of item flow.
+2. Five configurable slots — Independent pull and push, ordinary items, Create list and attribute filters, and Filter Plus. Coral corners indicate a blocked output. A gold padlock marks a slot that will not accept new items.
+3. Status at a glance — Green windows show which slots contain items. A redstone signal pauses transfer.
+4. Downward and side output — Both configurations use the same basic body, with the outlet facing the destination.
+
+Screenshots were captured in Minecraft from the DEV01 mod with the final design assets loaded. The CFP filter visible in the screenshots is supplied by Create: Filter Plus, an optional add-on.

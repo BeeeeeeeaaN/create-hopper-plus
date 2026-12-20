@@ -1,0 +1,45 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+description='''Create: Hopper Plus (CHP) — a 5-slot hopper with per-slot filters (items, Create list/attribute filters, Create: Filter Plus), separate pull/push amounts, slot locks and blocked-slot skipping.'''
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="[21.1.266,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="[1.21.1]"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="create"
+    type="required"
+    versionRange="[6.0.10,6.1)"
+    ordering="AFTER"
+    side="BOTH"
+
+# Create: Filter Plus — optional. Its filter works through Create's FilterItem API, so no class is referenced.
+[[dependencies.${mod_id}]]
+    modId="cuf"
+    type="optional"
+    versionRange="[0.10.7,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="jei"
+    type="optional"
+    versionRange="[19,)"
+    ordering="NONE"
+    side="CLIENT"

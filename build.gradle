@@ -1,0 +1,98 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+
+version = mod_version
+group = mod_group_id
+base { archivesName = mod_id }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    maven { url = 'https://maven.createmod.net' }
+    maven { url = 'https://maven.blamejared.com' }
+    maven { url = 'https://maven.ithundxr.dev/snapshots' }
+}
+
+sourceSets {
+    // GameTest 전용(배포 JAR에 포함되지 않음)
+    gametest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+configurations {
+    gametestImplementation.extendsFrom implementation
+    gametestCompileOnly.extendsFrom compileOnly
+    gametestRuntimeOnly.extendsFrom runtimeOnly
+}
+
+// Create: Filter Plus(cuf) JAR — 선택 의존. 있으면 GameTest 실행 때만 함께 올린다(컴파일 참조 없음).
+def cfpJar = file('libs/cuf-0.10.7.jar')
+
+neoForge {
+    version = project.neo_version
+    parchment { minecraftVersion = '1.21.1'; mappingsVersion = '2024.11.17' }
+    addModdingDependenciesTo(sourceSets.gametest)
+    mods {
+        "${mod_id}" { sourceSet(sourceSets.main) }
+        chptest { sourceSet(sourceSets.gametest) }
+    }
+    runs {
+        client {
+            client()
+            gameDirectory = project.file('run/client')
+            loadedMods = [mods."${mod_id}"]
+        }
+        server {
+            server()
+            gameDirectory = project.file('run/server')
+            programArgument '--nogui'
+            loadedMods = [mods."${mod_id}"]
+        }
+        // 개발 전용 클라이언트 스모크(Xvfb + 소프트웨어 렌더링): xvfb-run ./gradlew runClientSmoke [-Pjei]
+        clientSmoke {
+            client()
+            sourceSet = sourceSets.gametest
+            systemProperty 'chp.smoke', 'true'
+            gameDirectory = project.file('run/smoke')
+            programArguments.addAll('--width', '1280', '--height', '720')
+            loadedMods = [mods."${mod_id}", mods.chptest]
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.gametest
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'create_hopper_plus'
+            gameDirectory = project.file('run/gametest')
+            loadedMods = [mods."${mod_id}", mods.chptest]
+        }
+    }
+}
+
+dependencies {
+    implementation("com.simibubi.create:create-${minecraft_version}:${create_version}:slim") { transitive = false }
+    implementation("net.createmod.ponder:ponder-neoforge:${ponder_version}+mc${minecraft_version}")
+    compileOnly("dev.engine-room.flywheel:flywheel-neoforge-api-${minecraft_version}:${flywheel_version}")
+    runtimeOnly("dev.engine-room.flywheel:flywheel-neoforge-${minecraft_version}:${flywheel_version}")
+    implementation("com.tterrag.registrate:Registrate:${registrate_version}")
+    compileOnly("mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}")
+    compileOnly("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
+    if (project.hasProperty('jei')) {
+        gametestRuntimeOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}")
+    }
+    if (cfpJar.exists() && !project.hasProperty('noCfp')) {
+        gametestRuntimeOnly(files(cfpJar))
+    }
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+var replaceProperties = [minecraft_version: minecraft_version, neo_version: neo_version,
+    mod_id: mod_id, mod_name: mod_name, mod_version: mod_version]
+processResources {
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/neoforge.mods.toml']) { expand replaceProperties }
+}
+
+// ship the license inside the JAR
+jar { from('LICENSE') { rename { "LICENSE_${mod_id}" } } }
