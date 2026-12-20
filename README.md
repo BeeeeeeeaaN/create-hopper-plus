@@ -1,3 +1,5 @@
+![Create: Hopper Plus](docs/branding/CHP_README_Banner.png)
+
 # Create: Hopper Plus
 
 A five-slot filtering hopper for Create.

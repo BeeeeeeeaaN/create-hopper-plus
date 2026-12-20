@@ -1,3 +1,5 @@
+![Create: Hopper Plus](docs/branding/CHP_README_Banner.png)
+
 # Create: Hopper Plus (호퍼 플러스)
 
 Create용 5칸 필터 호퍼입니다.
