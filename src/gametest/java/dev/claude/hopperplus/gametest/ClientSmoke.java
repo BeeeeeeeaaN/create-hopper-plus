@@ -225,6 +225,28 @@ public final class ClientSmoke {
             s.charTyped('3', 0); s.charTyped('3', 0);
             s.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
         });
+        // D-C (PC-090 2026-12-21): typing right after the click must replace the shown value, not append to it
+        add("type 32 over the shown 1 (pull, slot 4), no Backspace", 10, () -> {
+            HopperPlusScreen s = screen();
+            int c = HopperGuiLayout.colX(3);
+            s.mouseClicked(gx(c + HopperGuiLayout.BOX_DX + 5), gy(HopperGuiLayout.IN_Y + 4), GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            s.charTyped('3', 0); s.charTyped('2', 0);
+            s.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
+        });
+        add("type 7 over the shown 1 (push, slot 3), no Backspace", 10, () -> {
+            HopperPlusScreen s = screen();
+            int c = HopperGuiLayout.colX(2);
+            s.mouseClicked(gx(c + HopperGuiLayout.BOX_DX + 5), gy(HopperGuiLayout.OUT_Y + 4), GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            s.charTyped('7', 0);
+            s.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
+        });
+        add("type 5 then Esc (pull, slot 2) leaves the value", 10, () -> {
+            HopperPlusScreen s = screen();
+            int c = HopperGuiLayout.colX(1);
+            s.mouseClicked(gx(c + HopperGuiLayout.BOX_DX + 5), gy(HopperGuiLayout.IN_Y + 4), GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            s.charTyped('5', 0);
+            s.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+        });
         add("wheel push amount of slot 2 (+8 with ctrl not held → +1)", 10, () -> {
             HopperPlusScreen s = screen();
             int c = HopperGuiLayout.colX(1);
@@ -243,7 +265,8 @@ public final class ClientSmoke {
         });
         until("server got the values", 60, () -> {
             HopperPlusBlockEntity be = serverBe();
-            return be != null && be.getInAmount(2) == 33 && be.getOutAmount(1) == 3 && be.getOutAmount(3) == 64 && be.isLocked(0);
+            return be != null && be.getInAmount(2) == 33 && be.getOutAmount(1) == 3 && be.getOutAmount(3) == 64 && be.isLocked(0)
+                    && be.getInAmount(3) == 32 && be.getOutAmount(2) == 7;
         });
         add("verify values", 5, () -> {
             HopperPlusBlockEntity be = serverBe();
@@ -256,7 +279,31 @@ public final class ClientSmoke {
             check(!screen().tooltipAt((int) gx(HopperGuiLayout.HELP_X + 3), (int) gy(HopperGuiLayout.HELP_Y + 3)).isEmpty(), "help tooltip");
             check(!screen().tooltipAt((int) gx(HopperGuiLayout.colX(0) + HopperGuiLayout.ITEM_DX + 4), (int) gy(HopperGuiLayout.FILTER_Y + 4)).isEmpty(),
                     "filter tooltip");
+            check(be.getInAmount(3) == 32, "D-C: typed 32 over 1 → 32 (not 13), got " + be.getInAmount(3));
+            check(be.getOutAmount(2) == 7, "D-C: typed 7 over 1 → 7 (not 17), got " + be.getOutAmount(2));
+            check(be.getInAmount(1) == 1, "D-C: Esc keeps the old value 1, got " + be.getInAmount(1));
             shoot("gui_en_after_input");
+        });
+        // D-D (PC-090 2026-12-21): a filled filter slot must show one tooltip, not ours on top of the item's own
+        // the window may warp the cursor back to the centre after a screen opens: move until the screen itself sees it
+        until("D-D: hover the list-filter slot (real cursor)", 100, () -> {
+            HopperPlusScreen s = screen();
+            glfwMove(gx(HopperGuiLayout.colX(1) + HopperGuiLayout.ITEM_DX + 8), gy(HopperGuiLayout.FILTER_Y + 8));
+            return s.getSlotUnderMouse() == s.getMenu().slots.get(dev.claude.hopperplus.hopper.HopperPlusMenu.FILTER0 + 1);
+        });
+        add("D-D: one merged tooltip on a filled filter slot", 5, () -> {
+            HopperPlusScreen s = screen();
+            int mx = (int) gx(HopperGuiLayout.colX(1) + HopperGuiLayout.ITEM_DX + 8), my = (int) gy(HopperGuiLayout.FILTER_Y + 8);
+            check(!s.showsSlotTooltipAt(mx, my), "D-D: the item's own tooltip is not drawn as a second box on a filter slot");
+            List<String> lines = s.tooltipAt(mx, my).stream().map(net.minecraft.network.chat.Component::getString).toList();
+            String gold = Items.GOLD_INGOT.getDescription().getString();
+            check(lines.stream().anyMatch(l -> l.contains(gold) && !l.equals(lines.get(0))),
+                    "D-D: the list filter's own content line (" + gold + ") is kept inside the one tooltip: " + lines);
+            int ix = (int) gx(HopperGuiLayout.colX(0) + HopperGuiLayout.ITEM_DX + 8), sy = (int) gy(HopperGuiLayout.STOCK_Y + 8);
+            check(s.showsSlotTooltipAt(ix, sy) && s.tooltipAt(ix, sy).isEmpty(), "D-D: a stock slot still shows the normal item tooltip");
+            check(s.getSlotUnderMouse() == s.getMenu().slots.get(dev.claude.hopperplus.hopper.HopperPlusMenu.FILTER0 + 1),
+                    "D-D: the cursor is still on the list-filter slot for the screenshot");
+            shoot("gui_filter_tooltip");
         });
         add("switch to Korean", 0, () -> {
             Minecraft mc = Minecraft.getInstance();

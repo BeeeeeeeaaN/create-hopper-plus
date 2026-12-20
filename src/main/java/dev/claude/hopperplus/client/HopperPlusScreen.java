@@ -29,9 +29,11 @@ import static dev.claude.hopperplus.hopper.HopperGuiLayout.*;
  * (or if it is missing) it draws a flat dark-metal fallback. All dynamic parts (numbers, amounts, bars, lock icons,
  * blocked marks, tooltips) are drawn by code at the {@link dev.claude.hopperplus.hopper.HopperGuiLayout} positions.
  *
- * <p>Amount box: wheel ±1, Ctrl+wheel ±8, click = type a number (Enter applies, Esc cancels), right click = 1 ↔ 64.
+ * <p>Amount box: wheel ±1, Ctrl+wheel ±8, click = type a number (the shown value starts selected, so typing replaces
+ * it; Enter applies, Esc cancels), right click = 1 ↔ 64.
  * Lock button: click toggles. Filter slot: click with an item = set, empty hand = clear (a physical Create filter comes
- * back to the cursor), JEI drag = set (plain items).
+ * back to the cursor), JEI drag = set (plain items). A filled filter slot shows one tooltip: ours with the item's own
+ * lines inside it.
  */
 public class HopperPlusScreen extends AbstractContainerScreen<HopperPlusMenu> {
     static final ResourceLocation TEX = CreateHopperPlus.id(TEXTURE);
@@ -175,9 +177,26 @@ public class HopperPlusScreen extends AbstractContainerScreen<HopperPlusMenu> {
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         super.render(g, mx, my, pt);
-        renderTooltip(g, mx, my);
         List<Component> tip = tooltipAt(mx, my);
-        if (!tip.isEmpty()) g.renderComponentTooltip(font, tip, mx, my);
+        if (tip.isEmpty()) { renderTooltip(g, mx, my); return; }       // ordinary slots: the item's own tooltip
+        // one box only: on a filled filter slot the item's own lines are already inside tip (see tooltipAt)
+        ItemStack f = filterUnder(mx, my);
+        if (f.isEmpty()) g.renderComponentTooltip(font, tip, mx, my);
+        else g.renderTooltip(font, tip, f.getTooltipImage(), f, mx, my);
+    }
+
+    /** whether the plain item tooltip of the slot under the cursor is drawn as its own box */
+    public boolean showsSlotTooltipAt(int mx, int my) {
+        if (!menu.getCarried().isEmpty() || !tooltipAt(mx, my).isEmpty()) return false;
+        for (Slot s : menu.slots)
+            if (s.isActive() && s.hasItem() && isHovering(s.x, s.y, 16, 16, mx, my)) return true;
+        return false;
+    }
+
+    private ItemStack filterUnder(int mx, int my) {
+        for (int i = 0; i < HopperPlusMenu.N; i++)
+            if (inBox(mx, my, cx(i) + ITEM_DX - 1, topPos + FILTER_Y - 1, 18, 18)) return menu.filter(i);
+        return ItemStack.EMPTY;
     }
 
     public List<Component> tooltipAt(int mx, int my) {
@@ -198,6 +217,9 @@ public class HopperPlusScreen extends AbstractContainerScreen<HopperPlusMenu> {
                 if (f.isEmpty()) tip.add(Component.translatable("gui.create_hopper_plus.filter_empty").withColor(BLUE));
                 else {
                     tip.add(Component.translatable("gui.create_hopper_plus.filter_set", f.getHoverName()).withColor(BLUE));
+                    // the item's own lines (a Create filter's list, mod name, ...) without its name line, which is above
+                    List<Component> own = getTooltipFromContainerItem(f);
+                    if (own.size() > 1) tip.addAll(own.subList(1, own.size()));
                     if (HopperPlusBlockEntity.isPhysicalFilter(f))
                         tip.add(Component.translatable("gui.create_hopper_plus.filter_physical").withStyle(ChatFormatting.GRAY));
                 }
@@ -260,6 +282,7 @@ public class HopperPlusScreen extends AbstractContainerScreen<HopperPlusMenu> {
         edit.setX(cx(i) + BOX_DX + 2);
         edit.setY(boxY(kind) + 2);
         edit.setValue(String.valueOf(amount(kind, i)));
+        edit.setHighlightPos(0);                             // whole value selected: the first digit typed replaces it
         edit.setVisible(true);
         setFocused(edit);
         edit.setFocused(true);
