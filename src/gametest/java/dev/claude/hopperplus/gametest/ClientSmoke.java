@@ -39,7 +39,9 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.lwjgl.glfw.GLFW;
+import org.lwjgl.glfw.GLFWCharModsCallback;
 import org.lwjgl.glfw.GLFWCursorPosCallback;
+import org.lwjgl.glfw.GLFWKeyCallback;
 import org.lwjgl.glfw.GLFWMouseButtonCallback;
 import org.slf4j.Logger;
 
@@ -144,6 +146,21 @@ public final class ClientSmoke {
         cb.invoke(w, GLFW.GLFW_MOUSE_BUTTON_LEFT, action, 0);
     }
 
+    // real GLFW keyboard callbacks (key press + release, typed character)
+    private static void glfwKey(int key) {
+        long w = Minecraft.getInstance().getWindow().getWindow();
+        GLFWKeyCallback cb = GLFW.glfwSetKeyCallback(w, null);
+        GLFW.glfwSetKeyCallback(w, cb);
+        cb.invoke(w, key, 0, GLFW.GLFW_PRESS, 0);
+        cb.invoke(w, key, 0, GLFW.GLFW_RELEASE, 0);
+    }
+    private static void glfwType(String text) {
+        long w = Minecraft.getInstance().getWindow().getWindow();
+        GLFWCharModsCallback cb = GLFW.glfwSetCharModsCallback(w, null);
+        GLFW.glfwSetCharModsCallback(w, cb);
+        for (char ch : text.toCharArray()) cb.invoke(w, ch, 0);
+    }
+
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post e) {
         if (!ON) return;
@@ -217,6 +234,8 @@ public final class ClientSmoke {
             check(screen() != null, "Hopper Plus screen opened");
             shoot("gui_en");
         });
+        planAmountInput();
+        if ("amount".equals(System.getenv("CHP_SMOKE_ONLY"))) return;   // only the amount box cases
         add("type pull amount 33 into slot 3", 10, () -> {
             HopperPlusScreen s = screen();
             int c = HopperGuiLayout.colX(2);
@@ -224,6 +243,28 @@ public final class ClientSmoke {
             for (int k = 0; k < 2; k++) s.keyPressed(GLFW.GLFW_KEY_BACKSPACE, 0, 0);
             s.charTyped('3', 0); s.charTyped('3', 0);
             s.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
+        });
+        // D-C (PC-090 2026-12-21): typing right after the click must replace the shown value, not append to it
+        add("type 32 over the shown 1 (pull, slot 4), no Backspace", 10, () -> {
+            HopperPlusScreen s = screen();
+            int c = HopperGuiLayout.colX(3);
+            s.mouseClicked(gx(c + HopperGuiLayout.BOX_DX + 5), gy(HopperGuiLayout.IN_Y + 4), GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            s.charTyped('3', 0); s.charTyped('2', 0);
+            s.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
+        });
+        add("type 7 over the shown 1 (push, slot 3), no Backspace", 10, () -> {
+            HopperPlusScreen s = screen();
+            int c = HopperGuiLayout.colX(2);
+            s.mouseClicked(gx(c + HopperGuiLayout.BOX_DX + 5), gy(HopperGuiLayout.OUT_Y + 4), GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            s.charTyped('7', 0);
+            s.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
+        });
+        add("type 5 then Esc (pull, slot 2) leaves the value", 10, () -> {
+            HopperPlusScreen s = screen();
+            int c = HopperGuiLayout.colX(1);
+            s.mouseClicked(gx(c + HopperGuiLayout.BOX_DX + 5), gy(HopperGuiLayout.IN_Y + 4), GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            s.charTyped('5', 0);
+            s.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
         });
         add("wheel push amount of slot 2 (+8 with ctrl not held → +1)", 10, () -> {
             HopperPlusScreen s = screen();
@@ -243,7 +284,8 @@ public final class ClientSmoke {
         });
         until("server got the values", 60, () -> {
             HopperPlusBlockEntity be = serverBe();
-            return be != null && be.getInAmount(2) == 33 && be.getOutAmount(1) == 3 && be.getOutAmount(3) == 64 && be.isLocked(0);
+            return be != null && be.getInAmount(2) == 33 && be.getOutAmount(1) == 3 && be.getOutAmount(3) == 64 && be.isLocked(0)
+                    && be.getInAmount(3) == 32 && be.getOutAmount(2) == 7;
         });
         add("verify values", 5, () -> {
             HopperPlusBlockEntity be = serverBe();
@@ -256,7 +298,31 @@ public final class ClientSmoke {
             check(!screen().tooltipAt((int) gx(HopperGuiLayout.HELP_X + 3), (int) gy(HopperGuiLayout.HELP_Y + 3)).isEmpty(), "help tooltip");
             check(!screen().tooltipAt((int) gx(HopperGuiLayout.colX(0) + HopperGuiLayout.ITEM_DX + 4), (int) gy(HopperGuiLayout.FILTER_Y + 4)).isEmpty(),
                     "filter tooltip");
+            check(be.getInAmount(3) == 32, "D-C: typed 32 over 1 → 32 (not 13), got " + be.getInAmount(3));
+            check(be.getOutAmount(2) == 7, "D-C: typed 7 over 1 → 7 (not 17), got " + be.getOutAmount(2));
+            check(be.getInAmount(1) == 1, "D-C: Esc keeps the old value 1, got " + be.getInAmount(1));
             shoot("gui_en_after_input");
+        });
+        // D-D (PC-090 2026-12-21): a filled filter slot must show one tooltip, not ours on top of the item's own
+        // the window may warp the cursor back to the centre after a screen opens: move until the screen itself sees it
+        until("D-D: hover the list-filter slot (real cursor)", 100, () -> {
+            HopperPlusScreen s = screen();
+            glfwMove(gx(HopperGuiLayout.colX(1) + HopperGuiLayout.ITEM_DX + 8), gy(HopperGuiLayout.FILTER_Y + 8));
+            return s.getSlotUnderMouse() == s.getMenu().slots.get(dev.claude.hopperplus.hopper.HopperPlusMenu.FILTER0 + 1);
+        });
+        add("D-D: one merged tooltip on a filled filter slot", 5, () -> {
+            HopperPlusScreen s = screen();
+            int mx = (int) gx(HopperGuiLayout.colX(1) + HopperGuiLayout.ITEM_DX + 8), my = (int) gy(HopperGuiLayout.FILTER_Y + 8);
+            check(!s.showsSlotTooltipAt(mx, my), "D-D: the item's own tooltip is not drawn as a second box on a filter slot");
+            List<String> lines = s.tooltipAt(mx, my).stream().map(net.minecraft.network.chat.Component::getString).toList();
+            String gold = Items.GOLD_INGOT.getDescription().getString();
+            check(lines.stream().anyMatch(l -> l.contains(gold) && !l.equals(lines.get(0))),
+                    "D-D: the list filter's own content line (" + gold + ") is kept inside the one tooltip: " + lines);
+            int ix = (int) gx(HopperGuiLayout.colX(0) + HopperGuiLayout.ITEM_DX + 8), sy = (int) gy(HopperGuiLayout.STOCK_Y + 8);
+            check(s.showsSlotTooltipAt(ix, sy) && s.tooltipAt(ix, sy).isEmpty(), "D-D: a stock slot still shows the normal item tooltip");
+            check(s.getSlotUnderMouse() == s.getMenu().slots.get(dev.claude.hopperplus.hopper.HopperPlusMenu.FILTER0 + 1),
+                    "D-D: the cursor is still on the list-filter slot for the screenshot");
+            shoot("gui_filter_tooltip");
         });
         add("switch to Korean", 0, () -> {
             Minecraft mc = Minecraft.getInstance();
@@ -276,6 +342,54 @@ public final class ClientSmoke {
         add("world shot 2", 5, () -> shoot("world_lamps_2"));
         planItemsInHand();
     }
+
+    /** amount box, pull and push: what is typed → what the server stores (over 64 → 64, 0 → 1, empty / Esc → unchanged) */
+    private static void planAmountInput() {
+        for (int kind = 0; kind < 2; kind++) {
+            amountCase(kind, "1", 1, false);
+            amountCase(kind, "32", 32, false);
+            amountCase(kind, "64", 64, false);
+            amountCase(kind, "65", 64, false);
+            amountCase(kind, "100", 64, false);
+            amountCase(kind, "", 20, false);
+            amountCase(kind, "0", 1, false);
+            amountCase(kind, "100", 20, true);
+            amountCase(kind, "0100", 64, false);
+            amountCase(kind, "99999999999", 64, false);
+        }
+        add("amount cases: back to 1", 10, () -> onServer(() -> {
+            HopperPlusBlockEntity be = (HopperPlusBlockEntity) sp().level().getBlockEntity(hopperPos);
+            be.setInAmount(2, 1);
+            be.setOutAmount(2, 1);
+        }));
+    }
+
+    private static void amountCase(int kind, String typed, int expected, boolean esc) {
+        String what = (kind == 0 ? "pull" : "push") + " 20, typed \"" + typed + "\" + " + (esc ? "Esc" : "Enter");
+        add("set 20 before: " + what, 10, () -> onServer(() -> {
+            HopperPlusBlockEntity be = (HopperPlusBlockEntity) sp().level().getBlockEntity(hopperPos);
+            be.setInAmount(2, 20);
+            be.setOutAmount(2, 20);
+        }));
+        add(what, 5, () -> {
+            check(shown(kind) == 20, "before: the screen shows 20, got " + shown(kind));
+            screen().mouseClicked(gx(HopperGuiLayout.colX(2) + HopperGuiLayout.BOX_DX + 5),
+                    gy((kind == 0 ? HopperGuiLayout.IN_Y : HopperGuiLayout.OUT_Y) + 4), GLFW.GLFW_MOUSE_BUTTON_LEFT);
+            if (typed.isEmpty()) glfwKey(GLFW.GLFW_KEY_BACKSPACE);
+            else glfwType(typed);
+        });
+        add("confirm: " + what, 10, () -> {
+            if (typed.equals("100") && !esc) shoot("amount_typing_100_" + (kind == 0 ? "pull" : "push"));
+            glfwKey(esc ? GLFW.GLFW_KEY_ESCAPE : GLFW.GLFW_KEY_ENTER);
+        });
+        add("verify: " + what, 0, () -> {
+            HopperPlusBlockEntity be = serverBe();
+            int got = kind == 0 ? be.getInAmount(2) : be.getOutAmount(2), other = kind == 0 ? be.getOutAmount(2) : be.getInAmount(2);
+            check(got == expected && screen() != null && shown(kind) == expected && other == 20,
+                    "AMOUNT " + what + " → " + expected + ", server " + got + ", screen " + (screen() == null ? "closed" : shown(kind)) + ", other box " + other);
+        });
+    }
+    private static int shown(int kind) { return kind == 0 ? screen().getMenu().inAmount(2) : screen().getMenu().outAmount(2); }
 
     /** survival: Create wrench, Create clipboard and JEI drag through the real key / mouse paths */
     private static void planItemsInHand() {
